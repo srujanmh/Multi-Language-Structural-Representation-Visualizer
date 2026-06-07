@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C-Viz Pro: Multi-Language Code Structural Visualizer</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- CodeMirror CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/material-palenight.min.css">
+    
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="styles.css?v=4">
+    
+    <!-- Cytoscape and layouts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.26.0/cytoscape.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dagre/0.8.5/dagre.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/cytoscape-dagre@2.5.0/cytoscape-dagre.min.js"></script>
+    
+    <!-- CodeMirror JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/clike/clike.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/javascript/javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/python/python.min.js"></script>
+    <!-- jsPDF for PDF export support -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+    <div class="glow-bg"></div>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo">
+                <i class="fa-solid fa-microchip logo-icon"></i>
+                <h1>C-Viz Pro <span class="badge">v2.0</span></h1>
+                <p class="subtitle">Multi-Language Structural Representation Visualizer</p>
+            </div>
+            <div class="header-controls">
+                <button id="view-mode-btn" class="btn btn-icon btn-mode-toggle" title="Toggle Poster / Tabs View">
+                    <i class="fa-solid fa-table-cells-large"></i> Toggle View Mode
+                </button>
+                <div class="select-wrapper">
+                    <label for="lang-selector"><i class="fa-solid fa-language"></i> Language:</label>
+                    <select id="lang-selector" class="glass-select">
+                        <option value="c">C</option>
+                        <option value="cpp">C++</option>
+                        <option value="java">Java</option>
+                        <option value="javascript">JavaScript</option>
+                        <option value="python">Python</option>
+                    </select>
+                </div>
+                <div class="select-wrapper">
+                    <label for="sample-selector">Select Sample:</label>
+                    <select id="sample-selector" class="glass-select">
+                        <option value="factorial">Factorial (Loops & Conditions)</option>
+                        <option value="fibonacci">Fibonacci Series (Iterative)</option>
+                        <option value="max_three">Find Maximum of Three</option>
+                        <option value="swap">Swap Values</option>
+                        <option value="custom">Custom Program</option>
+                    </select>
+                </div>
+                <button id="analyze-btn" class="btn btn-primary">
+                    <i class="fa-solid fa-play"></i> Analyze & Visualize
+                </button>
+                <button id="report-btn" class="btn btn-primary" style="background: linear-gradient(135deg, var(--color-purple), var(--color-magenta)); box-shadow: 0 4px 15px rgba(255, 0, 127, 0.3);" title="Download Complete PDF Report">
+                    <i class="fa-solid fa-file-pdf"></i> Download Report
+                </button>
+            </div>
+        </header>
+
+        <!-- 1. Interactive Tabs Workspace (Mode A) -->
+        <main id="tabs-workspace" class="workspace active">
+            <!-- Left Pane: Editor -->
+            <section class="editor-pane glass-panel">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <i class="fa-solid fa-code icon-cyan"></i>
+                        <h2 id="editor-title">Source Code</h2>
+                    </div>
+                    <div class="editor-actions">
+                        <button id="upload-btn" class="btn btn-icon" title="Upload Code File"><i class="fa-solid fa-file-import"></i></button>
+                        <button id="clear-btn" class="btn btn-icon" title="Clear Code"><i class="fa-solid fa-trash"></i></button>
+                        <input type="file" id="code-file-input" accept=".c,.cpp,.cc,.h,.hpp,.java,.js,.py,.txt" style="display: none;">
+                    </div>
+                </div>
+                <div class="editor-container">
+                    <textarea id="code-editor"></textarea>
+                </div>
+                <div class="console-output glass-panel-inner">
+                    <div class="console-header">
+                        <span><i class="fa-solid fa-terminal"></i> Parser Console</span>
+                        <span id="parser-status" class="status-badge success">Ready</span>
+                    </div>
+                    <div id="console-logs" class="console-body">
+                        Welcome to C-Viz Pro. Select a language and a sample, then click Analyze.
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Pane: Visualizations -->
+            <section class="viz-pane glass-panel">
+                <div class="panel-header">
+                    <nav class="viz-tabs">
+                        <button class="tab-btn active" data-tab="tokens">
+                            <i class="fa-solid fa-table"></i> Tokens
+                        </button>
+                        <button class="tab-btn" data-tab="ast">
+                            <i class="fa-solid fa-tree"></i> AST
+                        </button>
+                        <button class="tab-btn" data-tab="cfg">
+                            <i class="fa-solid fa-diagram-project"></i> CFG
+                        </button>
+                        <button class="tab-btn" data-tab="dfg">
+                            <i class="fa-solid fa-circle-nodes"></i> DFG
+                        </button>
+                        <button class="tab-btn" data-tab="dom">
+                            <i class="fa-solid fa-sitemap"></i> DOM
+                        </button>
+                        <button class="tab-btn" data-tab="cpg">
+                            <i class="fa-solid fa-network-wired"></i> CPG
+                        </button>
+                    </nav>
+                    <div class="panel-actions">
+                        <button id="zoom-fit-btn" class="btn btn-icon" title="Zoom to Fit"><i class="fa-solid fa-expand"></i></button>
+                    </div>
+                </div>
+
+                <div class="viz-content">
+                    <!-- Tokens Tab -->
+                    <div class="tab-pane active" id="tab-tokens">
+                        <div class="token-container">
+                            <div class="token-summary-bar">
+                                <span class="token-count">Total Tokens: <strong id="token-total-count">0</strong></span>
+                                <div class="token-filter-wrapper">
+                                    <input type="text" id="token-search" placeholder="Filter tokens..." class="glass-input">
+                                </div>
+                            </div>
+                            <div class="table-wrapper">
+                                <table class="token-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Index</th>
+                                            <th>Lexeme</th>
+                                            <th>Token Class</th>
+                                            <th>Line</th>
+                                            <th>Col</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="token-table-body">
+                                        <tr>
+                                            <td colspan="5" class="empty-table">No token data. Run Analysis.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- AST Tab -->
+                    <div class="tab-pane" id="tab-ast">
+                        <div id="cy-ast-tab" class="tab-cy-container"></div>
+                        <div class="graph-legend" id="legend-ast"></div>
+                    </div>
+
+                    <!-- CFG Tab -->
+                    <div class="tab-pane" id="tab-cfg">
+                        <div id="cy-cfg-tab" class="tab-cy-container"></div>
+                        <div class="graph-legend" id="legend-cfg"></div>
+                    </div>
+
+                    <!-- DFG Tab -->
+                    <div class="tab-pane" id="tab-dfg">
+                        <div id="cy-dfg-tab" class="tab-cy-container"></div>
+                        <div class="graph-legend" id="legend-dfg"></div>
+                    </div>
+
+                    <!-- DOM Tab -->
+                    <div class="tab-pane" id="tab-dom">
+                        <div id="cy-dom-tab" class="tab-cy-container"></div>
+                        <div class="graph-legend" id="legend-dom"></div>
+                    </div>
+
+                    <!-- CPG Tab -->
+                    <div class="tab-pane" id="tab-cpg">
+                        <div id="cy-cpg-tab" class="tab-cy-container"></div>
+                        <div class="graph-legend" id="legend-cpg"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 2. Poster Dashboard Workspace (Mode B) -->
+        <main id="poster-workspace" class="poster-workspace">
+            <div class="poster-grid">
+                
+                <!-- Section 0: Sample C Program -->
+                <section class="poster-card sec-code glass-panel">
+                    <div class="poster-card-header bg-green">
+                        <span class="sec-num">0</span>
+                        <h3>Source Code Input</h3>
+                    </div>
+                    <div class="poster-editor-container">
+                        <textarea id="poster-code-editor"></textarea>
+                    </div>
+                </section>
+
+                <!-- Section 1: Lexical Analysis -->
+                <section class="poster-card sec-tokens glass-panel">
+                    <div class="poster-card-header bg-green">
+                        <span class="sec-num">1</span>
+                        <h3>Lexical Analysis (Tokens)</h3>
+                    </div>
+                    <div class="poster-card-content flex-row">
+                        <div class="table-wrapper flex-1">
+                            <table class="token-table font-small">
+                                <thead>
+                                    <tr>
+                                        <th>Line</th>
+                                        <th>Lexeme</th>
+                                        <th>Token Type</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="poster-token-body">
+                                    <tr><td colspan="3" class="empty-table">No data.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="poster-notes-sidebar">
+                            <div class="note-box">
+                                <h4>Role of Automata & Grammars</h4>
+                                <p><strong>Regular Expressions (RE):</strong> define patterns for tokens.</p>
+                                <p><strong>DFA:</strong> recognize valid tokens from the character stream.</p>
+                                <p><strong>CFG:</strong> defines the grammar rules for valid programs.</p>
+                            </div>
+                            <div class="note-box">
+                                <h4>Example RE for Identifiers</h4>
+                                <code class="re-code">[a-zA-Z_][a-zA-Z0-9_]*</code>
+                            </div>
+                            <div class="note-box">
+                                <h4>Example RE for Integers</h4>
+                                <code class="re-code">[0-9]+</code>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 2: AST -->
+                <section class="poster-card sec-ast glass-panel">
+                    <div class="poster-card-header bg-purple">
+                        <span class="sec-num">2</span>
+                        <h3>Abstract Syntax Tree (AST)</h3>
+                    </div>
+                    <div class="poster-card-content">
+                        <div id="cy-ast-poster" class="poster-cy-container"></div>
+                        <div class="poster-legend">
+                            <span class="badge-legend bg-purple-semi">Structure</span>
+                            <span class="badge-legend bg-blue-semi">Statement</span>
+                            <span class="badge-legend bg-cyan-semi">Expression</span>
+                            <span class="badge-legend bg-green-semi">Value / Id</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 3: CFG -->
+                <section class="poster-card sec-cfg glass-panel">
+                    <div class="poster-card-header bg-blue">
+                        <span class="sec-num">3</span>
+                        <h3>Control Flow Graph (CFG)</h3>
+                    </div>
+                    <div class="poster-card-content flex-row">
+                        <div id="cy-cfg-poster" class="poster-cy-container flex-1"></div>
+                        <div class="poster-notes-sidebar flex-col">
+                            <div class="table-wrapper font-small" style="max-height: 200px;">
+                                <table class="token-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Node</th>
+                                            <th>Description</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="cfg-nodes-desc-body">
+                                        <tr><td colspan="2">No CFG data.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="note-box margin-top-sm">
+                                <h4>Relation to Automata</h4>
+                                <p>CFG represents all possible execution paths. It is similar to the <strong>state transition diagram</strong> of an automaton, where nodes represent states (computations) and edges represent transitions (control paths).</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 4: DFG -->
+                <section class="poster-card sec-dfg glass-panel">
+                    <div class="poster-card-header bg-orange">
+                        <span class="sec-num">4</span>
+                        <h3>Data Flow Graph (DFG)</h3>
+                    </div>
+                    <div class="poster-card-content flex-row">
+                        <div id="cy-dfg-poster" class="poster-cy-container flex-1"></div>
+                        <div class="poster-notes-sidebar">
+                            <div class="note-box">
+                                <h4>Interpretation</h4>
+                                <p>DFG shows how data (values) flow from their definitions (constants / variables) through operations to their uses.</p>
+                            </div>
+                            <div class="poster-legend vertical">
+                                <div class="legend-item"><span class="legend-color" style="background: #22c55e;"></span><span>Variable</span></div>
+                                <div class="legend-item"><span class="legend-color" style="background: #39ff14;"></span><span>Constant</span></div>
+                                <div class="legend-item"><span class="legend-color" style="background: #8b5cf6;"></span><span>Operator</span></div>
+                                <div class="legend-item"><span class="legend-color" style="background: #ff007f;"></span><span>Data Dependency</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 6: Dominator Tree (DOM) -->
+                <section class="poster-card sec-dom glass-panel">
+                    <div class="poster-card-header bg-orange" style="background: linear-gradient(135deg, rgba(255, 157, 0, 0.15) 0%, transparent 100%); border-bottom: 1px solid rgba(255, 157, 0, 0.25);">
+                        <span class="sec-num" style="border-color: var(--color-orange); color: var(--color-orange);">6</span>
+                        <h3>Dominator Tree (DOM)</h3>
+                    </div>
+                    <div class="poster-card-content flex-row">
+                        <div id="cy-dom-poster" class="poster-cy-container flex-1"></div>
+                        <div class="poster-notes-sidebar flex-col">
+                            <div class="note-box">
+                                <h4>What is a Dominator?</h4>
+                                <p>A node <strong>d</strong> dominates a node <strong>n</strong> (d dom n) if every path from the entry node to n must go through d.</p>
+                                <p class="margin-top-xs">The <strong>Dominator Tree</strong> is a tree where the children of a node d are the nodes it immediately dominates.</p>
+                            </div>
+                            <div class="note-box margin-top-sm">
+                                <h4>Applications</h4>
+                                <p>• Loop optimization (natural loops)</p>
+                                <p>• SSA Form construction</p>
+                                <p>• Code motion analysis</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 5: CPG -->
+                <section class="poster-card sec-cpg glass-panel">
+                    <div class="poster-card-header bg-cyan">
+                        <span class="sec-num">5</span>
+                        <h3>Code Property Graph (CPG) = AST + CFG + DFG</h3>
+                    </div>
+                    <div class="poster-card-content flex-row">
+                        <div id="cy-cpg-poster" class="poster-cy-container flex-1"></div>
+                        <div class="poster-notes-sidebar max-width-300">
+                            <div class="note-box">
+                                <h4>What is CPG?</h4>
+                                <p>The Code Property Graph is a unified, multi-relational graph integrating:</p>
+                                <p>• Syntax structure (AST)</p>
+                                <p>• Control flow (CFG)</p>
+                                <p>• Data flow (DFG)</p>
+                                <p class="margin-top-xs">It provides the foundation for static analysis, program slicing, and AI-based code understanding.</p>
+                            </div>
+                            <div class="poster-legend vertical">
+                                <div class="legend-item"><span class="legend-line" style="background: rgba(255,255,255,0.25);"></span><span>AST Relation</span></div>
+                                <div class="legend-item"><span class="legend-line" style="background: #06b6d4;"></span><span>CFG Relation</span></div>
+                                <div class="legend-item"><span class="legend-line" style="border-top: 2px dashed #ff007f; background: transparent;"></span><span>DFG Relation</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Footer: Theoretical Context -->
+            <footer class="poster-footer glass-panel">
+                <div class="footer-grid">
+                    <div class="footer-col">
+                        <h4><i class="fa-solid fa-list-check"></i> KEY TAKEAWAYS</h4>
+                        <ul>
+                            <li>Tokens are recognized using Automata (RE + DFA).</li>
+                            <li>Syntax is parsed using CFG rules into an AST.</li>
+                            <li>CFG maps execution paths (like state machines).</li>
+                            <li>DFG models variable definition-to-use dependency.</li>
+                            <li>CPG unifies all three for complete code semantics.</li>
+                        </ul>
+                    </div>
+                    <div class="footer-col">
+                        <h4><i class="fa-solid fa-diagram-successor"></i> CONNECTION TO AUTOMATA</h4>
+                        <div class="automata-table-wrapper">
+                            <table class="automata-table">
+                                <tr><td><strong>DFA</strong></td><td>Token recognition (Lexer)</td></tr>
+                                <tr><td><strong>CFG</strong></td><td>Syntax rules & AST parsing</td></tr>
+                                <tr><td><strong>FA</strong></td><td>Control flow execution modeling</td></tr>
+                                <tr><td><strong>PDA</strong></td><td>Nested scopes & expression evaluation</td></tr>
+                                <tr><td><strong>TM</strong></td><td>General program analysis & transformations</td></tr>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="footer-col">
+                        <h4><i class="fa-solid fa-gears"></i> APPLICATIONS</h4>
+                        <ul>
+                            <li>Compiler Optimization & Design</li>
+                            <li>Static Program Analysis</li>
+                            <li>Vulnerability Detection & Security Slicing</li>
+                            <li>AI / LLM-based Semantic Code search</li>
+                        </ul>
+                    </div>
+                    <div class="footer-col">
+                        <h4><i class="fa-solid fa-toolbox"></i> TOOLS (Examples)</h4>
+                        <ul>
+                            <li><strong>Joern:</strong> Code Property Graph framework</li>
+                            <li><strong>LLVM / Clang:</strong> AST & intermediate compilation</li>
+                            <li><strong>Tree-sitter:</strong> Multi-language parse tree generator</li>
+                            <li><strong>CodeQL:</strong> Semantic code query engine</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="footer-branding">
+                    <span>"From Characters to Computation, From Structure to Semantics — Graphs Power Intelligent Code Understanding"</span>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <!-- Details modal or tooltip -->
+    <div id="info-tooltip" class="info-tooltip hidden"></div>
+
+    <!-- Scripts -->
+    <script src="js/normalizer.js?v=4"></script>
+    <script src="js/lexer.js?v=4"></script>
+    <script src="js/parser.js?v=4"></script>
+    <script src="js/cfg.js?v=4"></script>
+    <script src="js/dfg.js?v=4"></script>
+    <script src="js/dom.js?v=4"></script>
+    <script src="js/cpg.js?v=4"></script>
+    <script src="js/visualizer.js?v=4"></script>
+    <script src="js/main.js?v=4"></script>
+</body>
+</html>
